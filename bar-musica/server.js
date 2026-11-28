@@ -8,10 +8,36 @@ const QRCode = require('qrcode');
 let yts = null;
 try { yts = require('yt-search'); } catch (e) { console.warn('yt-search no instalado: la busqueda no funcionara'); }
 
+// Credenciales: se leen de .env (en tu PC) o de las variables del sistema (en Railway).
+// Las variables ya definidas en el sistema tienen prioridad sobre el archivo .env.
+try { process.loadEnvFile(path.join(__dirname, '.env')); } catch (e) { /* sin .env: se usan las variables del sistema y config.json */ }
+
 function readConfig() {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')); }
   catch (e) { return {}; }
 }
+
+// Variables de entorno -> claves de config. Si existen, ganan sobre config.json.
+function readEnvConfig() {
+  const e = process.env;
+  const out = {};
+  const str = (k, v) => { if (v !== undefined && String(v).trim() !== '') out[k] = String(v).trim(); };
+  const num = (k, v) => { if (v !== undefined && String(v).trim() !== '' && !isNaN(Number(v))) out[k] = Number(v); };
+  num('port', e.PORT);
+  str('adminPin', e.ADMIN_PIN);
+  str('playerKey', e.PLAYER_KEY);
+  str('publicUrl', e.PUBLIC_URL);
+  str('lanIp', e.LAN_IP);
+  num('maxRequestsPerBurst', e.MAX_REQUESTS_PER_BURST);
+  num('maxRequestsPerIp', e.MAX_REQUESTS_PER_IP);
+  num('cooldownMinutes', e.COOLDOWN_MINUTES);
+  num('maxQueue', e.MAX_QUEUE);
+  num('maxSeconds', e.MAX_SECONDS);
+  num('maxPendingPerClient', e.MAX_PENDING_PER_CLIENT);
+  if (e.FALLBACK && e.FALLBACK.trim()) out.fallback = e.FALLBACK.split(',').map(s => s.trim()).filter(Boolean);
+  return out;
+}
+
 const cfg = Object.assign(
   {
     port: 3000,
@@ -24,8 +50,13 @@ const cfg = Object.assign(
     maxSeconds: 600,
     fallback: []
   },
-  readConfig()
+  readConfig(),
+  readEnvConfig()
 );
+
+// En la nube (Railway) todo llega a traves del proxy de la plataforma: no existe "la propia laptop".
+// Se activa con TRUST_PROXY=1 o automaticamente si Railway define RAILWAY_ENVIRONMENT.
+const TRUST_PROXY = process.env.TRUST_PROXY === '1' || !!process.env.RAILWAY_ENVIRONMENT;
 
 // ---------- Estado en memoria ----------
 let queue = [];      // canciones pendientes
@@ -71,7 +102,8 @@ function lanUrl() {
 }
 
 // URL publica (tunel). Se puede fijar en config.json ("publicUrl") o la registra tunnel.js al iniciar
-let publicUrl = String(cfg.publicUrl || process.env.PUBLIC_URL || '').replace(/\/$/, '');
+const railwayUrl = process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '';
+let publicUrl = String(cfg.publicUrl || railwayUrl || '').replace(/\/$/, '');
 function baseUrl() { return publicUrl || lanUrl(); }
 
 // ---------- Origen de la peticion ----------
@@ -88,6 +120,7 @@ function viaProxy(req) {
 // Solo es "la propia laptop" si viene de 127.0.0.1, sin cabeceras de tunel y con Host de localhost
 // (el chequeo de Host evita ataques de "DNS rebinding" desde otras paginas web)
 function isLocal(req) {
+  if (TRUST_PROXY) return false; // en la nube nadie es "local": el admin siempre usa PIN
   const loopback = isLoopbackAddr(req.socket.remoteAddress || '');
   const hostOk = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.get('host') || '');
   return loopback && hostOk && !viaProxy(req);
@@ -97,6 +130,11 @@ function isLocal(req) {
 // laptop (o sea, desde cloudflared). Si alguien entra directo por el WiFi del local no puede falsificarla.
 function realIp(req) {
   const remote = req.socket.remoteAddress || '';
+  if (TRUST_PROXY) {
+    // El proxy de la plataforma AGREGA la IP real al final de X-Forwarded-For; lo que venga antes lo puede falsificar el cliente.
+    const xff = (req.get('x-forwarded-for') || '').split(',').map(s => s.trim()).filter(Boolean);
+    return xff.length ? xff[xff.length - 1] : (req.get('x-real-ip') || remote);
+  }
   if (isLoopbackAddr(remote)) {
     const h = req.get('cf-connecting-ip') || (req.get('x-forwarded-for') || '').split(',')[0].trim();
     if (h) return h;
@@ -411,7 +449,7 @@ if (require.main === module) {
   if (problem) {
     console.error('==========================================');
     console.error(' NO SE PUEDE INICIAR: ' + problem);
-    console.error(' Abre config.json y pon un "adminPin" propio (minimo 6 caracteres, no uses 1234).');
+    console.error(' Define ADMIN_PIN en el archivo .env (o en las variables de Railway): minimo 6 caracteres, no uses 1234.');
     console.error('==========================================');
     process.exit(1);
   }

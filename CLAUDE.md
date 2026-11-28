@@ -40,8 +40,13 @@ Rutas útiles: `/pedir.html` (clientes), `/tv` → redirige a `/player.html` (te
 
 No hay tests ni linter configurados.
 
-## Configuración (`bar-musica/config.json`)
-Copiar de `config.example.json`. El servidor **se niega a iniciar** si `adminPin` falta, tiene < 6 caracteres o es débil (`1234`, `0000`, etc.).
+## Credenciales y configuración
+Orden de prioridad: **variables de entorno / `.env`** > `config.json` > valores por defecto.
+- **Local:** copiar `bar-musica/.env.example` a `bar-musica/.env` (se carga con `process.loadEnvFile`, Node ≥ 20.12). `config.json` sigue funcionando como respaldo.
+- **Railway:** cargar las mismas claves en la pestaña *Variables*. El `.env` no se sube a git.
+- Variables: `ADMIN_PIN`, `PLAYER_KEY`, `PUBLIC_URL`, `PORT` (solo la pone Railway), `MAX_SECONDS`, `MAX_QUEUE`, `MAX_REQUESTS_PER_BURST`, `MAX_REQUESTS_PER_IP`, `COOLDOWN_MINUTES`, `MAX_PENDING_PER_CLIENT`, `FALLBACK` (IDs separados por coma), `LAN_IP`, `TRUST_PROXY`.
+
+El servidor **se niega a iniciar** si `adminPin` falta, tiene < 6 caracteres o es débil (`1234`, `0000`, etc.). La tabla siguiente usa los nombres de `config.json` (cada uno tiene su variable en MAYÚSCULAS).
 
 | Clave | Default | Significado |
 |---|---|---|
@@ -67,6 +72,12 @@ Copiar de `config.example.json`. El servidor **se niega a iniciar** si `adminPin
 5. Admin: `POST /api/advance` sin `seq` (saltar), `/api/remove`, `/api/clear`, `GET /api/check-pin`.
 6. `GET /api/qr.svg` genera el QR hacia `baseUrl()/pedir.html` (URL pública del túnel si existe, si no la IP LAN).
 7. `tunnel.js` lanza `cloudflared` y registra la URL en `POST /api/public-url` (solo desde localhost).
+
+## Despliegue en Railway
+- **Root Directory:** `/bar-musica` (el `package.json` está en la subcarpeta). `railway.json` define `npm start`, healthcheck `/api/state` y **1 sola réplica** (la cola vive en memoria).
+- **Modo nube (`TRUST_PROXY`):** se activa solo si Railway define `RAILWAY_ENVIRONMENT` (o con `TRUST_PROXY=1`). Entonces `isLocal()` siempre es `false` (admin y reproductor siempre piden PIN / `PLAYER_KEY`) y `realIp()` toma la **última** IP de `X-Forwarded-For` (la que agrega el proxy; lo anterior puede falsificarlo el cliente). Sin esto todos los clientes compartirían IP y el tope por IP bloquearía al bar entero.
+- `PUBLIC_URL` se toma de la variable o, si no, de `RAILWAY_PUBLIC_DOMAIN`. En la nube no se usan `tunnel.js`, `cloudflared` ni `iniciar.bat`.
+- Riesgo conocido: YouTube puede limitar `yt-search` desde IPs de centros de datos; probar la búsqueda tras desplegar.
 
 ## Seguridad — reglas que NO romper
 - **Origen de la petición**: `isLocal(req)` exige IP loopback + `Host` de localhost + **sin** cabeceras de proxy (`cf-connecting-ip`, `x-forwarded-for`…). El túnel conecta desde 127.0.0.1, por eso las cabeceras de reenvío significan "viene de internet". No relajar esto.
