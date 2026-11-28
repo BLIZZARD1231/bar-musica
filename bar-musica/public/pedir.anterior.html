@@ -20,6 +20,8 @@
   .item .t { flex: 1; font-size: 14px; line-height: 1.25; }
   .item .t small { color: #999; display: block; }
   h2 { font-size: 15px; color: #bbb; margin: 18px 0 6px; }
+  #limit { margin-top: 8px; font-size: 13px; color: #bbb; }
+  #limit.wait { color: #ffb74d; }
   #msg { position: fixed; left: 16px; right: 16px; bottom: 16px; padding: 12px; border-radius: 10px; background: #333; text-align: center; display: none; z-index: 5; }
   #msg.ok { background: #2e7d32; } #msg.err { background: #c62828; }
 </style>
@@ -31,6 +33,7 @@
     <input id="q" placeholder="Cancion o artista" autocomplete="off" required>
     <button>Buscar</button>
   </form>
+  <div id="limit"></div>
 </header>
 <main>
   <div class="now" id="now">Cargando...</div>
@@ -55,6 +58,35 @@ function toast(text, ok) {
   const m = $('msg');
   m.textContent = text; m.className = ok ? 'ok' : 'err'; m.style.display = 'block';
   clearTimeout(msgTimer); msgTimer = setTimeout(() => m.style.display = 'none', 3500);
+}
+// ---- Limite de pedidos de este celular ----
+let blockedUntil = 0;
+let limitTimer;
+function renderLimit(l) {
+  const el = $('limit');
+  if (!l) return;
+  blockedUntil = l.blockedUntil || 0;
+  clearInterval(limitTimer);
+  const paint = () => {
+    const left = Math.ceil((blockedUntil - Date.now()) / 1000);
+    if (blockedUntil && left > 0) {
+      const m = Math.floor(left / 60), s = String(left % 60).padStart(2, '0');
+      el.className = 'wait';
+      el.textContent = `Llegaste al limite de ${l.max} canciones. Podras pedir de nuevo en ${m}:${s}`;
+    } else {
+      if (blockedUntil) { blockedUntil = 0; loadLimit(); return; }
+      el.className = '';
+      el.textContent = `Te quedan ${l.remaining} de ${l.max} pedidos`;
+    }
+  };
+  paint();
+  if (blockedUntil) limitTimer = setInterval(paint, 1000);
+}
+async function loadLimit() {
+  try {
+    const r = await fetch('/api/limit', { headers: { 'x-cid': cid }, cache: 'no-store' });
+    renderLimit(await r.json());
+  } catch (e) {}
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -93,6 +125,7 @@ async function pedir(v, btn) {
     });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || 'No se pudo agregar');
+    renderLimit(data.limit);
     toast('¡Agregada a la cola!', true);
     $('results').innerHTML = '';
     $('q').value = '';
@@ -100,6 +133,7 @@ async function pedir(v, btn) {
   } catch (err) {
     toast(err.message, false);
     btn.disabled = false;
+    loadLimit();
   }
 }
 
@@ -113,6 +147,7 @@ async function refresh() {
   } catch (e) {}
 }
 refresh();
+loadLimit();
 setInterval(refresh, 4000);
 </script>
 </body>

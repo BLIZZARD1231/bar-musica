@@ -1,0 +1,11 @@
+# Librerias (se reinstalan con npm install)
+node_modules/
+bar-musica/node_modules/
+
+# Configuracion privada: contiene el PIN de admin
+bar-musica/config.json
+config.json
+
+# Secretos del tunel de Cloudflare
+.env
+*.token

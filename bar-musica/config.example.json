@@ -1,0 +1,10 @@
+{
+  "port": 3000,
+  "adminPin": "CAMBIA-ESTE-PIN",
+  "maxRequestsPerBurst": 4,
+  "maxRequestsPerIp": 12,
+  "cooldownMinutes": 20,
+  "maxQueue": 40,
+  "maxSeconds": 600,
+  "fallback": []
+}

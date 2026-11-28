@@ -1,0 +1,91 @@
+# Bar Música — CLAUDE.md
+
+## Qué es
+Reproductor de música colaborativo para un bar. Los clientes escanean un **QR**, abren una página en su celular (con **datos móviles**, sin estar en el WiFi del local), buscan una canción de YouTube y la piden. El servidor mantiene una cola y la reproduce en la **tele** (navegador en pantalla completa), así nadie tiene que pedírsela al encargado de turno.
+
+Idioma del proyecto: **español** (UI, comentarios, mensajes de error y logs). Mantener ese idioma en todo cambio.
+
+## Estructura
+La raíz del repo es `D:\bar-musica`; la app vive en `bar-musica/` (subcarpeta del mismo nombre).
+
+```
+bar-musica/
+├── server.js            # Servidor Express (API + estáticos). Exporta `app`; solo escucha si es el módulo principal
+├── tunnel.js            # Túnel rápido de Cloudflare (trycloudflare) y registra la URL en el servidor
+├── iniciar.bat          # Arranque en Windows: verifica Node, npm install, servicio Cloudflared, servidor y panel admin
+├── config.json          # Config real (NO versionado: contiene el PIN)
+├── config.example.json  # Plantilla de config
+├── LEEME.md             # Guía de uso para el dueño del bar
+└── public/
+    ├── pedir.html       # Página que ven los clientes (buscar y pedir). pedir.anterior.html = versión previa de respaldo
+    ├── player.html      # Reproductor de la tele (YouTube IFrame, pantalla de espera con QR, clave de reproductor)
+    ├── admin.html       # Panel de admin (saltar, quitar, vaciar cola) protegido con PIN
+    └── qr.html          # QR imprimible
+```
+
+Dependencias (`package.json`): `express`, `qrcode`, `yt-search`. Sin base de datos ni build: todo el estado está **en memoria** (se pierde al reiniciar).
+
+## Comandos
+Ejecutar desde `bar-musica/` (en PowerShell usar `npm.cmd` si `npm` falla por la política de scripts):
+
+```powershell
+npm install        # primera vez
+npm start          # node server.js  → http://localhost:3000
+npm run tunel      # node tunnel.js  → túnel temporal de cloudflared (requiere el servidor ya corriendo)
+```
+
+Producción real: doble clic en `iniciar.bat`. La URL fija es `https://musica.flowmarket.party` (túnel nombrado de Cloudflare corriendo como **servicio de Windows `Cloudflared`**, arranca con la PC). `npm run tunel` solo se usa para pruebas: su URL cambia en cada reinicio.
+
+Rutas útiles: `/pedir.html` (clientes), `/tv` → redirige a `/player.html` (tele), `/admin.html`, `/qr.html`.
+
+No hay tests ni linter configurados.
+
+## Configuración (`bar-musica/config.json`)
+Copiar de `config.example.json`. El servidor **se niega a iniciar** si `adminPin` falta, tiene < 6 caracteres o es débil (`1234`, `0000`, etc.).
+
+| Clave | Default | Significado |
+|---|---|---|
+| `port` | 3000 | Puerto |
+| `adminPin` | — | PIN del panel admin (obligatorio, ≥ 6 chars) |
+| `playerKey` | — | Clave (≥ 6) para que el reproductor remoto (la tele) avise que terminó una canción |
+| `maxRequestsPerBurst` | 4 | Pedidos seguidos por celular antes de la espera |
+| `maxRequestsPerIp` | 12 | Tope por IP pública (varios celulares comparten IP) |
+| `cooldownMinutes` | 20 | Espera tras llegar al tope |
+| `maxQueue` | 40 | Máx. canciones en cola |
+| `maxPendingPerClient` | 0 | Máx. pendientes por cliente (0 = desactivado) |
+| `maxSeconds` | 600 | Duración máxima por canción |
+| `fallback` | `[]` | IDs de YouTube de la "lista base" que suena cuando la cola está vacía |
+| `publicUrl` / `lanIp` | — | Fijar URL pública o IP LAN usada en el QR |
+
+**Nunca versionar `config.json`, `.env` ni `*.token`** (ya están en `.gitignore`). No escribir PIN ni claves reales en commits, logs o respuestas.
+
+## Arquitectura y flujo
+1. Cliente abre `pedir.html` (vía QR) → `GET /api/search?q=` (yt-search, máx. 8 resultados, filtrados por `maxSeconds`).
+2. Cliente pide → `POST /api/queue {id}`. El servidor **no confía en el título/duración del celular**: re-verifica el video con YouTube (`verifyVideo`, caché 6 h), valida límites, y vuelve a revisar tras la espera async (condición de carrera).
+3. Si no suena nada (o solo la lista base, `qid === 0`) la canción pasa a sonar de inmediato (`advance()`).
+4. `player.html` consulta `GET /api/state` (`current`, `seq`, `queue`) y al terminar una canción llama `POST /api/advance` con el `seq`; solo avanza si coincide (evita saltos dobles).
+5. Admin: `POST /api/advance` sin `seq` (saltar), `/api/remove`, `/api/clear`, `GET /api/check-pin`.
+6. `GET /api/qr.svg` genera el QR hacia `baseUrl()/pedir.html` (URL pública del túnel si existe, si no la IP LAN).
+7. `tunnel.js` lanza `cloudflared` y registra la URL en `POST /api/public-url` (solo desde localhost).
+
+## Seguridad — reglas que NO romper
+- **Origen de la petición**: `isLocal(req)` exige IP loopback + `Host` de localhost + **sin** cabeceras de proxy (`cf-connecting-ip`, `x-forwarded-for`…). El túnel conecta desde 127.0.0.1, por eso las cabeceras de reenvío significan "viene de internet". No relajar esto.
+- **IP real** (`realIp`): solo se confía en `cf-connecting-ip`/`x-forwarded-for` si la conexión viene del loopback (cloudflared). Si no, se usa `remoteAddress`.
+- **Identidad del cliente** (`clientKey`): cabecera `x-cid` (id guardado en el celular) o la IP. Límites por cliente y por IP son independientes.
+- **Admin**: acciones mutantes exigen la cabecera `X-Requested-With: bar-musica` (`needHdr`, anti-CSRF) **y** PIN (`x-pin`). El PIN se compara con `timingSafeEqual` y hay bloqueo por intentos (8 fallos/IP → 10 min; 40 globales → bloqueo remoto 10 min; desde la laptop siempre funciona).
+- **Reproductor remoto**: `x-player-key` solo sirve para avisar fin de canción; no da acceso al admin.
+- Lo público nunca expone quién pidió cada canción (`pub()` omite `by`).
+- Mantener cabeceras de seguridad (`nosniff`, `X-Frame-Options: DENY`), límite de body 10 kb y respuestas de error sin detalles internos.
+- Validar siempre IDs de video con `/^[\w-]{11}$/`.
+
+## Convenciones
+- JavaScript CommonJS, Node.js, sin framework en el front (HTML + JS/CSS inline en cada página).
+- Texto de UI y mensajes en español, sin tildes en logs/códigos (estilo actual del código).
+- Al cambiar la API, actualizar a la vez `server.js` y las páginas de `public/` que la consumen.
+- Evitar añadir dependencias salvo necesidad real; el proyecto corre en una PC Windows de un bar.
+
+## Cosas a tener en cuenta
+- El reproductor necesita **YouTube Premium** iniciado en el navegador de la tele para no tener anuncios; la reproducción requiere un clic inicial en "Iniciar" (política de autoplay).
+- No abrir el reproductor en la PC y en la tele a la vez (sonaría doble): `ABRIR_REPRODUCTOR=0` en `iniciar.bat`.
+- La ventana "Servidor" de `iniciar.bat` no debe cerrarse durante el servicio; el estado en memoria se pierde si se reinicia.
+- `git status` muestra la carpeta antigua `bar-musica/bar-musica-actualizacion/` como eliminada: su contenido ya se integró en `bar-musica/`.

@@ -12,7 +12,7 @@ function registrar(url) {
   const body = JSON.stringify({ url });
   const req = http.request(
     { host: '127.0.0.1', port, path: '/api/public-url', method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } },
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'X-Requested-With': 'bar-musica' } },
     (res) => {
       res.resume();
       if (res.statusCode === 200) {

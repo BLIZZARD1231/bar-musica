@@ -20,7 +20,7 @@
 <body>
 <h1>Panel del bar</h1>
 <div id="login">
-  <input id="pin" type="password" placeholder="PIN" inputmode="numeric">
+  <input id="pin" type="password" placeholder="PIN" autocomplete="off">
   <button id="enter">Entrar</button>
   <p id="err" style="color:#f66"></p>
 </div>
@@ -36,7 +36,7 @@
 const $ = id => document.getElementById(id);
 let pin = sessionStorage.getItem('pin') || '';
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-const hdr = () => ({ 'Content-Type': 'application/json', 'x-pin': pin });
+const hdr = () => ({ 'Content-Type': 'application/json', 'X-Requested-With': 'bar-musica', 'x-pin': pin });
 
 async function tryLogin() {
   const r = await (await fetch('/api/check-pin', { headers: hdr() })).json();
