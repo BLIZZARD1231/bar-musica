@@ -6,35 +6,45 @@ Reproductor de música colaborativo para un bar. Los clientes escanean un **QR**
 Idioma del proyecto: **español** (UI, comentarios, mensajes de error y logs). Mantener ese idioma en todo cambio.
 
 ## Estructura
-La raíz del repo es `D:\bar-musica`; la app vive en `bar-musica/` (subcarpeta del mismo nombre).
+La app está en la **raíz del repo** (`D:ar-musica`):
 
 ```
-bar-musica/
-├── server.js            # Servidor Express (API + estáticos). Exporta `app`; solo escucha si es el módulo principal
-├── tunnel.js            # Túnel rápido de Cloudflare (trycloudflare) y registra la URL en el servidor
-├── iniciar.bat          # Arranque en Windows: verifica Node, npm install, servicio Cloudflared, servidor y panel admin
-├── config.json          # Config real (NO versionado: contiene el PIN)
-├── config.example.json  # Plantilla de config
-├── LEEME.md             # Guía de uso para el dueño del bar
-└── public/
-    ├── pedir.html       # Página que ven los clientes (buscar y pedir). pedir.anterior.html = versión previa de respaldo
-    ├── player.html      # Reproductor de la tele (YouTube IFrame, pantalla de espera con QR, clave de reproductor)
-    ├── admin.html       # Panel de admin (saltar, quitar, vaciar cola) protegido con PIN
-    └── qr.html          # QR imprimible
+├── server.js              # Entrada: valida PIN y escucha. Exporta `app`
+├── src/
+│   ├── config.js          # defaults < config.json < .env / variables de entorno (+ trustProxy)
+│   ├── app.js             # Express: cabeceras, estáticos, /tv, monta routers y errores
+│   ├── routes/
+│   │   ├── public.js      # /api/search, /state, /queue, /limit  (clientes)
+│   │   ├── admin.js       # /api/advance, /remove, /clear, /check-pin (PIN / playerKey)
+│   │   └── qr.js          # /api/qr.svg, /info, /public-url
+│   ├── services/
+│   │   ├── queue.js       # cola, cancion actual, seq, lista base
+│   │   ├── limits.js      # límites por celular/IP y de búsquedas
+│   │   └── youtube.js     # yt-search + verificación de videos
+│   └── lib/
+│       ├── network.js     # LAN/URL pública, isLocal, realIp, clientKey
+│       └── auth.js        # PIN, playerKey, bloqueo por intentos, needHdr
+├── public/                # pedir.html, player.html, admin.html, qr.html + assets/ (logos, favicon)
+├── scripts/               # iniciar.bat (Windows), tunnel.js (túnel de prueba)
+├── docs/archivo/          # versiones antiguas (pedir.anterior.html)
+├── package.json, railway.json, .env.example, config.example.json, README.md
+└── .env / config.json     # privados, NO versionados
 ```
+
+Las **URLs públicas no cambian** (`/pedir.html`, `/tv`, `/admin.html`, `/player.html`, `/qr.html`): el QR impreso sigue sirviendo. Al agregar una función nueva: ruta en `src/routes/`, lógica en `src/services/`, utilidades de red/seguridad en `src/lib/`.
 
 Dependencias (`package.json`): `express`, `qrcode`, `yt-search`. Sin base de datos ni build: todo el estado está **en memoria** (se pierde al reiniciar).
 
 ## Comandos
-Ejecutar desde `bar-musica/` (en PowerShell usar `npm.cmd` si `npm` falla por la política de scripts):
+Ejecutar desde la raíz del repo (en PowerShell usar `npm.cmd` si `npm` falla por la política de scripts):
 
 ```powershell
 npm install        # primera vez
 npm start          # node server.js  → http://localhost:3000
-npm run tunel      # node tunnel.js  → túnel temporal de cloudflared (requiere el servidor ya corriendo)
+npm run tunel      # node scripts/tunnel.js  → túnel temporal de cloudflared (requiere el servidor ya corriendo)
 ```
 
-Producción real: doble clic en `iniciar.bat`. La URL fija es `https://musica.flowmarket.party` (túnel nombrado de Cloudflare corriendo como **servicio de Windows `Cloudflared`**, arranca con la PC). `npm run tunel` solo se usa para pruebas: su URL cambia en cada reinicio.
+Producción real en la PC del bar: doble clic en `scripts\iniciar.bat`. La URL fija es `https://musica.flowmarket.party` (túnel nombrado de Cloudflare corriendo como **servicio de Windows `Cloudflared`**, arranca con la PC). `npm run tunel` solo se usa para pruebas: su URL cambia en cada reinicio.
 
 Rutas útiles: `/pedir.html` (clientes), `/tv` → redirige a `/player.html` (tele), `/admin.html`, `/qr.html`.
 
@@ -42,7 +52,7 @@ No hay tests ni linter configurados.
 
 ## Credenciales y configuración
 Orden de prioridad: **variables de entorno / `.env`** > `config.json` > valores por defecto.
-- **Local:** copiar `bar-musica/.env.example` a `bar-musica/.env` (se carga con `process.loadEnvFile`, Node ≥ 20.12). `config.json` sigue funcionando como respaldo.
+- **Local:** copiar `.env.example` a `.env` (se carga con `process.loadEnvFile`, Node ≥ 20.12). `config.json` sigue funcionando como respaldo.
 - **Railway:** cargar las mismas claves en la pestaña *Variables*. El `.env` no se sube a git.
 - Variables: `ADMIN_PIN`, `PLAYER_KEY`, `PUBLIC_URL`, `PORT` (solo la pone Railway), `MAX_SECONDS`, `MAX_QUEUE`, `MAX_REQUESTS_PER_BURST`, `MAX_REQUESTS_PER_IP`, `COOLDOWN_MINUTES`, `MAX_PENDING_PER_CLIENT`, `FALLBACK` (IDs separados por coma), `LAN_IP`, `TRUST_PROXY`.
 
@@ -71,12 +81,12 @@ El servidor **se niega a iniciar** si `adminPin` falta, tiene < 6 caracteres o e
 4. `player.html` consulta `GET /api/state` (`current`, `seq`, `queue`) y al terminar una canción llama `POST /api/advance` con el `seq`; solo avanza si coincide (evita saltos dobles).
 5. Admin: `POST /api/advance` sin `seq` (saltar), `/api/remove`, `/api/clear`, `GET /api/check-pin`.
 6. `GET /api/qr.svg` genera el QR hacia `baseUrl()/pedir.html` (URL pública del túnel si existe, si no la IP LAN).
-7. `tunnel.js` lanza `cloudflared` y registra la URL en `POST /api/public-url` (solo desde localhost).
+7. `scripts/tunnel.js` lanza `cloudflared` y registra la URL en `POST /api/public-url` (solo desde localhost).
 
 ## Despliegue en Railway
-- **Root Directory:** `/bar-musica` (el `package.json` está en la subcarpeta). `railway.json` define `npm start`, healthcheck `/api/state` y **1 sola réplica** (la cola vive en memoria).
+- **Root Directory:** la raíz del repo (no hace falta configurarlo). `railway.json` define `npm start`, healthcheck `/api/state` y **1 sola réplica** (la cola vive en memoria).
 - **Modo nube (`TRUST_PROXY`):** se activa solo si Railway define `RAILWAY_ENVIRONMENT` (o con `TRUST_PROXY=1`). Entonces `isLocal()` siempre es `false` (admin y reproductor siempre piden PIN / `PLAYER_KEY`) y `realIp()` toma la **última** IP de `X-Forwarded-For` (la que agrega el proxy; lo anterior puede falsificarlo el cliente). Sin esto todos los clientes compartirían IP y el tope por IP bloquearía al bar entero.
-- `PUBLIC_URL` se toma de la variable o, si no, de `RAILWAY_PUBLIC_DOMAIN`. En la nube no se usan `tunnel.js`, `cloudflared` ni `iniciar.bat`.
+- `PUBLIC_URL` se toma de la variable o, si no, de `RAILWAY_PUBLIC_DOMAIN`. En la nube no se usan `scripts/tunnel.js`, `cloudflared` ni `iniciar.bat`.
 - Riesgo conocido: YouTube puede limitar `yt-search` desde IPs de centros de datos; probar la búsqueda tras desplegar.
 
 ## Seguridad — reglas que NO romper
@@ -92,11 +102,11 @@ El servidor **se niega a iniciar** si `adminPin` falta, tiene < 6 caracteres o e
 ## Convenciones
 - JavaScript CommonJS, Node.js, sin framework en el front (HTML + JS/CSS inline en cada página).
 - Texto de UI y mensajes en español, sin tildes en logs/códigos (estilo actual del código).
-- Al cambiar la API, actualizar a la vez `server.js` y las páginas de `public/` que la consumen.
+- Al cambiar la API, actualizar a la vez `src/routes/` y las páginas de `public/` que la consumen.
 - Evitar añadir dependencias salvo necesidad real; el proyecto corre en una PC Windows de un bar.
 
 ## Cosas a tener en cuenta
 - El reproductor necesita **YouTube Premium** iniciado en el navegador de la tele para no tener anuncios; la reproducción requiere un clic inicial en "Iniciar" (política de autoplay).
-- No abrir el reproductor en la PC y en la tele a la vez (sonaría doble): `ABRIR_REPRODUCTOR=0` en `iniciar.bat`.
+- No abrir el reproductor en la PC y en la tele a la vez (sonaría doble): `ABRIR_REPRODUCTOR=0` en `scripts/iniciar.bat`.
 - La ventana "Servidor" de `iniciar.bat` no debe cerrarse durante el servicio; el estado en memoria se pierde si se reinicia.
-- `git status` muestra la carpeta antigua `bar-musica/bar-musica-actualizacion/` como eliminada: su contenido ya se integró en `bar-musica/`.
+- La carpeta antigua `bar-musica/` (app anidada) ya no existe: todo se subió a la raíz. Si queda una carpeta vacía `bar-musica/`, es un resto de un servidor viejo abierto; se puede borrar tras reiniciar.
