@@ -2,99 +2,303 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Admin - Musica del bar</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Radio Flow Market</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0720">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; background: #121212; color: #fff; }
-  h1 { font-size: 20px; }
-  input { padding: 10px; font-size: 16px; border-radius: 8px; border: 0; }
-  button { padding: 10px 14px; font-size: 15px; border: 0; border-radius: 8px; background: #e91e63; color: #fff; cursor: pointer; margin: 4px 4px 4px 0; }
-  button.gray { background: #444; }
-  .item { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #2a2a2a; font-size: 14px; }
-  .item .t { flex: 1; }
-  .now { background: #26263a; border-radius: 10px; padding: 12px; margin: 12px 0; }
-  .item img { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; background: #222; flex: none; }
-  .item .t small { display: block; margin-top: 2px; color: #aaa; font-size: 12px; }
-  button:disabled { opacity: .5; cursor: not-allowed; }
+  /* Misma rockola que la pagina de pedidos: paleta del logo Flow Market */
+  :root {
+    --bg: #0a0720; --panel: #130e30; --panel2: #1b1442; --line: #2d2560; --field: #0d0826;
+    --red: #ff3d4a; --orange: #ff8a2b; --yellow: #ffd23f; --pink: #ff2e93; --blue: #2ec5ff; --violet: #8a5cff;
+    --text: #fff; --muted: #c3bde6; --faint: #a39dd0;
+    --ok: #4ade80; --err: #ff8d9a;
+    --btn: linear-gradient(180deg, #d92d44, #b81c38);   /* texto blanco: contraste >= 4.5:1 */
+    --ink: #1b0d3a; --sun: linear-gradient(135deg, var(--yellow), var(--orange));
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text); line-height: 1.4;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 0 0 max(90px, env(safe-area-inset-bottom)); caret-color: var(--yellow);
+  }
+  ::selection { background: var(--pink); color: #fff; }
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(700px 420px at 0% -8%, rgba(255, 61, 74, .30), transparent 62%),
+      radial-gradient(700px 420px at 100% 0%, rgba(46, 197, 255, .24), transparent 62%),
+      radial-gradient(600px 400px at 50% 110%, rgba(255, 46, 147, .18), transparent 65%),
+      var(--bg);
+  }
+  .cab { max-width: 720px; margin: 0 auto; padding: 0 14px; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  svg { display: block; }
+
+  /* ---------- Cabecera: arco de la rockola ---------- */
+  .arch {
+    margin-top: 14px; padding: 16px 14px 14px; text-align: center; position: relative;
+    border: 3px solid transparent; border-radius: 120px 120px 20px 20px;
+    background:
+      linear-gradient(180deg, #1c1346, #0f0a2a) padding-box,
+      linear-gradient(135deg, var(--red), var(--yellow), var(--pink), var(--blue)) border-box;
+    box-shadow: 0 0 22px rgba(255, 61, 74, .35), 0 0 46px rgba(46, 197, 255, .18), inset 0 0 28px rgba(138, 92, 255, .18);
+  }
+  .lamps { display: flex; justify-content: center; gap: 9px; margin: 2px 0 10px; }
+  .lamps i {
+    width: 9px; height: 9px; border-radius: 50%; background: var(--yellow);
+    box-shadow: 0 0 8px var(--yellow); animation: chase 1.8s ease-in-out infinite;
+    animation-delay: calc(var(--i) * .16s);
+  }
+  @keyframes chase { 0%, 100% { opacity: .35; transform: scale(.8); } 40% { opacity: 1; transform: scale(1.15); } }
+  .logo {
+    width: 96px; height: 96px; border-radius: 50%; display: block; margin: 0 auto 6px;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, .08), 0 0 26px rgba(255, 61, 74, .55), 0 0 44px rgba(46, 197, 255, .35);
+  }
+  .sign {
+    margin: 4px 0 0; font-size: 24px; line-height: 1.05; font-weight: 900; font-style: italic;
+    letter-spacing: .06em; text-transform: uppercase; color: #fff;
+    text-shadow: 0 0 6px rgba(255, 255, 255, .7), 0 0 14px var(--pink), 0 0 28px var(--pink), 0 0 46px var(--red);
+  }
+  .sign b { color: #fff3b0; text-shadow: 0 0 6px #fff3b0, 0 0 14px var(--yellow), 0 0 30px var(--orange), 0 0 48px var(--red); }
+  .motto { margin: 8px 0 0; font-size: 14px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--blue); text-shadow: 0 0 10px rgba(46, 197, 255, .7); }
+
+  /* ---------- Botones y campos ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+    min-height: 48px; padding: 0 18px; border: 0; border-radius: 14px;
+    font: inherit; font-size: 15px; font-weight: 800; letter-spacing: .04em; color: #fff; background: var(--btn);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .18), 0 0 14px rgba(255, 61, 74, .55);
+    transition: transform .12s cubic-bezier(.16, 1, .3, 1), filter .12s;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: scale(.96); }
+  .btn.gray { background: #2b2262; box-shadow: 0 0 0 1px #4a3f94; }
+  .btn.sun { color: var(--ink); background: var(--sun); box-shadow: 0 0 16px rgba(255, 138, 43, .45); }
+  .btn:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; transform: none; filter: none; }
+  input[type=password], input[type=search] {
+    width: 100%; min-height: 50px; padding: 0 16px; font: inherit; font-size: 16px; color: #fff; border-radius: 14px;
+    border: 2px solid var(--line); background: var(--field); outline: none;
+  }
+  input::placeholder { color: #9d97c8; }
+  input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(46, 197, 255, .25), 0 0 18px rgba(46, 197, 255, .35); }
+  .lbl { display: block; margin: 0 0 8px 4px; font-size: 14px; font-weight: 700; color: var(--muted); }
+  .row { display: flex; gap: 8px; }
+  .row > input { flex: 1; min-width: 0; }
+
+  /* ---------- Acceso ---------- */
+  #login { margin-top: 18px; padding: 18px; border-radius: 18px; border: 2px solid var(--line); background: linear-gradient(180deg, #160f3a, #0e0928); }
+  #err { min-height: 22px; margin: 10px 4px 0; font-size: 14px; font-weight: 700; color: var(--err); }
   #panel { display: none; }
+
+  /* ---------- Sonando ahora ---------- */
+  .deck {
+    margin-top: 14px; display: flex; align-items: center; gap: 14px; padding: 14px;
+    border-radius: 18px; border: 2px solid var(--line);
+    background: linear-gradient(180deg, #160f3a, #0e0928);
+    box-shadow: inset 0 0 24px rgba(0, 0, 0, .55), 0 0 18px rgba(138, 92, 255, .2);
+  }
+  .vinyl {
+    width: 92px; height: 92px; border-radius: 50%; flex: none; position: relative;
+    background:
+      conic-gradient(rgba(255, 255, 255, 0), rgba(255, 255, 255, .2) 10%, rgba(255, 255, 255, 0) 26%, rgba(255, 255, 255, .15) 58%, rgba(255, 255, 255, 0) 76%),
+      repeating-radial-gradient(circle at 50% 50%, #08080f 0 2px, #181822 2px 3px);
+    box-shadow: 0 0 0 3px #2b2550, 0 0 20px rgba(255, 61, 74, .4), 0 0 36px rgba(46, 197, 255, .22);
+    animation: spin 3.4s linear infinite; animation-play-state: paused;
+  }
+  .vinyl.on { animation-play-state: running; }
+  .vinyl img { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .info { min-width: 0; flex: 1; }
+  .tag { font-size: 12px; font-weight: 800; letter-spacing: .2em; color: var(--yellow); }
+  #now { margin: 6px 0 8px; font-size: 17px; font-weight: 700; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .eq { display: flex; align-items: flex-end; gap: 4px; height: 20px; }
+  .eq i { width: 6px; height: 100%; border-radius: 2px; background: linear-gradient(0deg, var(--red), var(--yellow)); transform-origin: bottom; transform: scaleY(.2); }
+  .eq.on i { animation: bar .9s ease-in-out infinite; animation-delay: calc(var(--i) * -.17s); }
+  @keyframes bar { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .actions .btn { flex: 1 1 160px; }
+
+  /* ---------- Secciones y listas ---------- */
+  h2 {
+    display: flex; align-items: center; gap: 10px; margin: 26px 0 10px; font-size: 14px; font-weight: 800;
+    letter-spacing: .16em; text-transform: uppercase; color: var(--blue); text-shadow: 0 0 10px rgba(46, 197, 255, .6);
+  }
+  h2::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg, rgba(46, 197, 255, .6), transparent); }
+  h2 small { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: none; text-shadow: none; color: var(--muted); }
+  #amsg { min-height: 22px; margin: 8px 4px 4px; font-size: 14px; color: var(--muted); }
+  #amsg.bad { color: var(--err); }
+  .item {
+    display: flex; align-items: center; gap: 10px; padding: 8px; margin-bottom: 8px; border-radius: 14px;
+    background: var(--panel); border: 1px solid var(--line);
+  }
+  .item .th { width: 96px; height: 54px; flex: none; object-fit: cover; border-radius: 8px; background: #241c55; }
+  .item .t { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .item .t small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+  .item .btn { flex: none; min-width: 88px; min-height: 46px; padding: 0 14px; border-radius: 23px; font-size: 14px; }
+  .n { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; background: #5b34d6; }
+  .empty { text-align: center; color: var(--muted); padding: 18px 10px; font-size: 14px; border: 1px dashed #43388f; border-radius: 14px; }
+  .skel { height: 70px; margin-bottom: 8px; border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(100deg, var(--panel) 30%, var(--panel2) 50%, var(--panel) 70%) 0 0 / 220% 100%; animation: shimmer 1.3s linear infinite; }
+  @keyframes shimmer { to { background-position: -220% 0; } }
+
+  #msg {
+    position: fixed; left: 14px; right: 14px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 10; max-width: 692px; margin: 0 auto;
+    padding: 14px; border-radius: 14px; text-align: center; font-weight: 700; display: none; background: var(--panel2); color: #fff;
+    border: 2px solid var(--blue); box-shadow: 0 8px 28px rgba(0, 0, 0, .55);
+  }
+  #msg.ok { border-color: var(--ok); }
+  #msg.err { border-color: var(--red); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
-<h1>Panel del bar <span id="brand" style="color:#ffd23f"></span></h1>
-<div id="login">
-  <input id="pin" type="password" placeholder="PIN" autocomplete="off">
-  <button id="enter">Entrar</button>
-  <p id="err" style="color:#f66"></p>
-</div>
-<div id="panel">
-  <div class="now" id="now"></div>
-  <button id="skip">⏭ Saltar cancion</button>
-  <button id="clear" class="gray">Vaciar cola</button>
-  <h3>Agregar música <small style="color:#aaa;font-weight:400">(sin límites)</small></h3>
-  <form id="af" autocomplete="off" style="display:flex;gap:8px">
-    <input id="aq" type="search" placeholder="Canción o artista" style="flex:1;min-width:0">
-    <button type="submit">Buscar</button>
+<div class="cab">
+  <header class="arch">
+    <div class="lamps" id="lamps" aria-hidden="true"></div>
+    <img class="logo" src="/assets/logo-128.webp" srcset="/assets/logo-128.webp 1x, /assets/logo-256.webp 2x" width="96" height="96" alt="Logo del local">
+    <h1 class="sign" id="sign">Radio <b>Flow</b> Market</h1>
+    <p class="motto">Panel de administración</p>
+  </header>
+
+  <form id="login" autocomplete="off">
+    <label class="lbl" for="pin">PIN de administrador</label>
+    <div class="row">
+      <input id="pin" type="password" placeholder="Escribe tu PIN" autocomplete="off" enterkeyhint="go">
+      <button class="btn" type="submit" id="enter">Entrar</button>
+    </div>
+    <p id="err" role="alert"></p>
   </form>
-  <p id="amsg" role="status" style="min-height:20px;margin:6px 0;font-size:14px;color:#9ad"></p>
-  <div id="aresults"></div>
-  <h3>En cola</h3>
-  <div id="queue"></div>
+
+  <div id="panel">
+    <section class="deck" aria-label="Sonando ahora">
+      <div class="vinyl" id="vinyl"><img src="/assets/logo-128.webp" width="38" height="38" alt=""></div>
+      <div class="info">
+        <div class="tag">SONANDO AHORA</div>
+        <div id="now">Cargando…</div>
+        <div class="eq" id="eq" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i></div>
+      </div>
+    </section>
+    <div class="actions">
+      <button class="btn" id="skip" type="button">⏭ Saltar canción</button>
+      <button class="btn gray" id="clear" type="button">Vaciar cola</button>
+    </div>
+
+    <h2>Agregar música <small>sin límites</small></h2>
+    <form id="af" autocomplete="off" role="search">
+      <label class="lbl" for="aq">Canción o artista</label>
+      <div class="row">
+        <input id="aq" type="search" placeholder="Busca cualquier canción" enterkeyhint="search" autocapitalize="none" spellcheck="false">
+        <button class="btn sun" type="submit">Buscar</button>
+      </div>
+    </form>
+    <p id="amsg" role="status"></p>
+    <div id="aresults" aria-live="polite"></div>
+
+    <h2>En cola <small id="qcount"></small></h2>
+    <div id="queue"></div>
+  </div>
 </div>
+<div id="msg" role="status"></div>
 
 <script>
 const $ = id => document.getElementById(id);
-let pin = sessionStorage.getItem('pin') || '';
+let pin = '';
+try { pin = sessionStorage.getItem('pin') || ''; } catch (e) {}
+let msgTimer, refreshTimer;
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const hdr = () => ({ 'Content-Type': 'application/json', 'X-Requested-With': 'bar-musica', 'x-pin': pin });
+function toast(text, ok) {
+  const m = $('msg');
+  m.textContent = text; m.className = ok ? 'ok' : 'err'; m.style.display = 'block';
+  m.setAttribute('role', ok ? 'status' : 'alert');
+  clearTimeout(msgTimer); msgTimer = setTimeout(() => m.style.display = 'none', 3500);
+}
 
+// Luces del arco (decoracion)
+$('lamps').innerHTML = Array.from({ length: 9 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+
+// Nombre del local (BRAND_NAME en el servidor): "Flow Pevas" -> Radio <b>Flow</b> Pevas
 fetch('/api/info').then(r => r.json()).then(i => {
-  if (i.name) { $('brand').textContent = '· ' + i.name; document.title = 'Admin - ' + i.name; }
+  const name = String(i.name || '').trim();
+  if (!name) return;
+  const [first, ...rest] = name.split(/\s+/);
+  $('sign').innerHTML = 'Radio <b>' + esc(first) + '</b>' + (rest.length ? ' ' + esc(rest.join(' ')) : '');
+  document.title = 'Admin · ' + name;
 }).catch(() => {});
 
+// ---- Acceso ----
 async function tryLogin() {
-  const r = await (await fetch('/api/check-pin', { headers: hdr() })).json();
-  if (r.ok) {
-    sessionStorage.setItem('pin', pin);
-    $('login').style.display = 'none';
-    $('panel').style.display = 'block';
-    refresh();
-    setInterval(refresh, 3000);
-  } else {
-    $('err').textContent = 'PIN incorrecto';
+  $('err').textContent = '';
+  try {
+    const r = await (await fetch('/api/check-pin', { headers: hdr() })).json();
+    if (r.ok) {
+      try { sessionStorage.setItem('pin', pin); } catch (e) {}
+      $('login').style.display = 'none';
+      $('panel').style.display = 'block';
+      refresh();
+      clearInterval(refreshTimer); refreshTimer = setInterval(refresh, 3000);
+    } else {
+      $('err').textContent = 'PIN incorrecto';
+      $('pin').focus();
+    }
+  } catch (e) {
+    $('err').textContent = 'Sin conexión con el servidor. Intenta de nuevo.';
   }
 }
-$('enter').onclick = () => { pin = $('pin').value; tryLogin(); };
+$('login').onsubmit = (e) => { e.preventDefault(); pin = $('pin').value; tryLogin(); };
 if (pin) tryLogin();
 
+// ---- Sonando ahora y cola ----
+let lastCount = -1;
 async function refresh() {
-  const s = await (await fetch('/api/state')).json();
-  $('now').textContent = s.current ? '▶ ' + s.current.title : 'No suena nada';
-  $('queue').innerHTML = s.queue.map(x =>
-    `<div class="item"><div class="t">${esc(x.title)}</div><button class="gray" data-q="${x.qid}">Quitar</button></div>`
-  ).join('') || '<p style="color:#888">Cola vacia</p>';
-  $('queue').querySelectorAll('button').forEach(b => {
-    b.onclick = async () => {
-      await fetch('/api/remove', { method: 'POST', headers: hdr(), body: JSON.stringify({ qid: Number(b.dataset.q) }) });
-      refresh();
-    };
-  });
+  try {
+    const s = await (await fetch('/api/state')).json();
+    const playing = !!s.current;
+    $('now').textContent = playing ? s.current.title : 'No suena nada. Agrega una canción o espera un pedido.';
+    $('vinyl').classList.toggle('on', playing);
+    $('eq').classList.toggle('on', playing);
+    $('qcount').textContent = s.queue.length ? `${s.queue.length} ${s.queue.length === 1 ? 'canción' : 'canciones'}` : '';
+    $('queue').innerHTML = s.queue.length
+      ? s.queue.map((x, i) => `<div class="item"><span class="n">${i + 1}</span><img class="th" src="${esc(x.thumb)}" width="96" height="54" loading="lazy" alt=""><div class="t">${esc(x.title)}</div><button class="btn gray" type="button" data-q="${x.qid}" aria-label="Quitar ${esc(x.title)}">Quitar</button></div>`).join('')
+      : '<div class="empty">Cola vacía. Cuando alguien pida una canción aparecerá aquí.</div>';
+    $('queue').querySelectorAll('button').forEach(b => {
+      b.onclick = async () => {
+        b.disabled = true;
+        try {
+          const r = await fetch('/api/remove', { method: 'POST', headers: hdr(), body: JSON.stringify({ qid: Number(b.dataset.q) }) });
+          if (!r.ok) throw new Error('No se pudo quitar');
+          toast('Canción quitada', true);
+        } catch (err) { toast(err.message, false); }
+        refresh();
+      };
+    });
+  } catch (e) {}
 }
+
 // ---- Agregar musica (el admin no tiene limites) ----
-function amsg(text, bad) { $('amsg').textContent = text; $('amsg').style.color = bad ? '#f88' : '#9d9'; }
+function amsg(text, bad) { $('amsg').textContent = text; $('amsg').className = bad ? 'bad' : ''; }
 $('af').onsubmit = async (e) => {
   e.preventDefault();
   const q = $('aq').value.trim();
-  if (!q) { amsg('Escribe una canción o un artista', true); return; }
-  amsg('Buscando…'); $('aresults').innerHTML = '';
+  if (!q) { amsg('Escribe una canción o un artista', true); $('aq').focus(); return; }
+  amsg('Buscando…');
+  $('aresults').setAttribute('aria-busy', 'true');
+  $('aresults').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
   try {
     const r = await fetch('/api/admin/search?q=' + encodeURIComponent(q), { headers: hdr() });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || 'Error');
-    if (!data.length) { amsg('Sin resultados. Prueba con otro nombre.', true); return; }
+    if (!data.length) { $('aresults').innerHTML = ''; amsg('Sin resultados. Prueba con otro nombre.', true); return; }
     amsg(data.length + ' resultados');
     $('aresults').innerHTML = data.map((v, i) =>
-      `<div class="item"><img src="${esc(v.thumb)}" alt="" loading="lazy"><div class="t">${esc(v.title)}<small>${esc(v.author || '')} · ${esc(v.duration || 'en vivo')}</small></div><button data-i="${i}">Agregar</button></div>`
+      `<div class="item"><img class="th" src="${esc(v.thumb)}" width="96" height="54" loading="lazy" alt=""><div class="t">${esc(v.title)}<small>${esc(v.author || '')} · ${esc(v.duration || 'en vivo')}</small></div><button class="btn" type="button" data-i="${i}" aria-label="Agregar ${esc(v.title)}">Agregar</button></div>`
     ).join('');
     $('aresults').querySelectorAll('button').forEach(b => {
       b.onclick = async () => {
@@ -103,22 +307,35 @@ $('af').onsubmit = async (e) => {
           const res = await fetch('/api/admin/queue', { method: 'POST', headers: hdr(), body: JSON.stringify({ id: data[b.dataset.i].id }) });
           const out = await res.json();
           if (!res.ok) throw new Error(out.error || 'No se pudo agregar');
-          amsg('Agregada: ' + data[b.dataset.i].title);
+          toast('Agregada a la cola', true);
           b.textContent = '✓ Agregada';
           refresh();
-        } catch (err) { amsg(err.message, true); b.disabled = false; }
+        } catch (err) { toast(err.message, false); b.disabled = false; }
       };
     });
-  } catch (err) { amsg(err.message, true); }
+  } catch (err) {
+    $('aresults').innerHTML = '';
+    amsg(err.message === 'Failed to fetch' ? 'Sin conexión. Intenta de nuevo.' : err.message, true);
+  } finally {
+    $('aresults').removeAttribute('aria-busy');
+  }
 };
 
 $('skip').onclick = async () => {
-  await fetch('/api/advance', { method: 'POST', headers: hdr(), body: '{}' });
+  try {
+    const r = await fetch('/api/advance', { method: 'POST', headers: hdr(), body: '{}' });
+    if (!r.ok) throw new Error('No se pudo saltar');
+    toast('Canción saltada', true);
+  } catch (err) { toast(err.message, false); }
   refresh();
 };
 $('clear').onclick = async () => {
   if (!confirm('¿Vaciar toda la cola?')) return;
-  await fetch('/api/clear', { method: 'POST', headers: hdr(), body: '{}' });
+  try {
+    const r = await fetch('/api/clear', { method: 'POST', headers: hdr(), body: '{}' });
+    if (!r.ok) throw new Error('No se pudo vaciar');
+    toast('Cola vaciada', true);
+  } catch (err) { toast(err.message, false); }
   refresh();
 };
 </script>

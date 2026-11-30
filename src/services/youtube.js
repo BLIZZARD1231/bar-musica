@@ -25,7 +25,9 @@ async function verifyVideo(id) {
 // Clientes: hasta 8 videos que cumplan la duracion maxima.
 // Admin ({ unlimited: true }): hasta 12 videos de cualquier duracion.
 async function searchVideos(q, opts = {}) {
-  const r = await yts(q);
+  let r = await yts(q);
+  // YouTube a veces responde vacio de forma pasajera: se reintenta una vez
+  if (!r.videos || !r.videos.length) { await new Promise(res => setTimeout(res, 600)); r = await yts(q); }
   const out = opts.unlimited
     ? r.videos.filter(v => v.videoId).slice(0, 12)
     : r.videos.filter(v => v.seconds > 0 && v.seconds <= cfg.maxSeconds).slice(0, 8);
