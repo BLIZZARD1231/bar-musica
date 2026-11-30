@@ -27,7 +27,7 @@ La app está en la **raíz del repo** (`D:ar-musica`):
 ├── public/                # pedir.html, player.html, admin.html, qr.html + assets/ (logos, favicon)
 ├── scripts/               # iniciar.bat (Windows), tunnel.js (túnel de prueba)
 ├── docs/archivo/          # versiones antiguas (pedir.anterior.html)
-├── package.json, railway.json, .env.example, config.example.json, README.md
+├── package.json, .env.example, config.example.json, README.md
 └── .env / config.json     # privados, NO versionados
 ```
 
@@ -84,7 +84,7 @@ El servidor **se niega a iniciar** si `adminPin` falta, tiene < 6 caracteres o e
 7. `scripts/tunnel.js` lanza `cloudflared` y registra la URL en `POST /api/public-url` (solo desde localhost).
 
 ## Despliegue en Railway
-- **Root Directory:** la raíz del repo (no hace falta configurarlo). `railway.json` define `npm start`, healthcheck `/api/state` y **1 sola réplica** (la cola vive en memoria).
+- **Root Directory:** la raíz del repo (no hace falta configurarlo). Sin `railway.json`: arranca con `npm start` (script de `package.json`) y la configuración vive en el panel de cada servicio (Settings → Deploy): **Healthcheck Path** `/api/state` y **Restart Policy** *On Failure* con 5 reintentos. Mantener **1 sola réplica** por servicio (la cola vive en memoria).
 - **Modo nube (`TRUST_PROXY`):** se activa solo si Railway define `RAILWAY_ENVIRONMENT` (o con `TRUST_PROXY=1`). Entonces `isLocal()` siempre es `false` (admin y reproductor siempre piden PIN / `PLAYER_KEY`) y `realIp()` toma la **última** IP de `X-Forwarded-For` (la que agrega el proxy; lo anterior puede falsificarlo el cliente). Sin esto todos los clientes compartirían IP y el tope por IP bloquearía al bar entero.
 - `PUBLIC_URL` se toma de la variable o, si no, de `RAILWAY_PUBLIC_DOMAIN`. En la nube no se usan `scripts/tunnel.js`, `cloudflared` ni `iniciar.bat`.
 - Riesgo conocido: YouTube puede limitar `yt-search` desde IPs de centros de datos; probar la búsqueda tras desplegar.
