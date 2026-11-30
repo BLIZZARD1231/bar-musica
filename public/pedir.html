@@ -214,6 +214,16 @@ function toast(text, ok) {
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
+// Nombre del local (BRAND_NAME en el servidor): "Flow Pevas" -> Radio <b>Flow</b> Pevas
+fetch('/api/info').then(r => r.json()).then(i => {
+  const name = String(i.name || '').trim();
+  if (!name) return;
+  const [first, ...rest] = name.split(/\s+/);
+  document.querySelector('.sign').innerHTML = 'Radio <b>' + esc(first) + '</b>' + (rest.length ? ' ' + esc(rest.join(' ')) : '');
+  document.title = 'Radio ' + name + ' · Pide tu canción';
+  const img = document.querySelector('.logo'); if (img) img.alt = name;
+}).catch(() => {});
+
 // Luces del arco (decoracion)
 $('lamps').innerHTML = Array.from({ length: 9 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
 

@@ -24,6 +24,7 @@ function readEnvConfig() {
   str('playerKey', e.PLAYER_KEY);
   str('publicUrl', e.PUBLIC_URL);
   str('lanIp', e.LAN_IP);
+  str('brandName', e.BRAND_NAME);
   num('maxRequestsPerBurst', e.MAX_REQUESTS_PER_BURST);
   num('maxRequestsPerIp', e.MAX_REQUESTS_PER_IP);
   num('cooldownMinutes', e.COOLDOWN_MINUTES);
@@ -37,6 +38,7 @@ function readEnvConfig() {
 const cfg = Object.assign(
   {
     port: 3000,
+    brandName: 'Flow Market',   // nombre del local que ven los clientes (ej. "Flow Pevas", "Flow San Juan")
     adminPin: '',
     maxPendingPerClient: 0,     // 0 = desactivado (manda maxRequestsPerBurst)
     maxRequestsPerBurst: 4,     // pedidos seguidos por celular antes de la espera

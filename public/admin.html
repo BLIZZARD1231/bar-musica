@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<h1>Panel del bar</h1>
+<h1>Panel del bar <span id="brand" style="color:#ffd23f"></span></h1>
 <div id="login">
   <input id="pin" type="password" placeholder="PIN" autocomplete="off">
   <button id="enter">Entrar</button>
@@ -37,6 +37,10 @@ const $ = id => document.getElementById(id);
 let pin = sessionStorage.getItem('pin') || '';
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const hdr = () => ({ 'Content-Type': 'application/json', 'X-Requested-With': 'bar-musica', 'x-pin': pin });
+
+fetch('/api/info').then(r => r.json()).then(i => {
+  if (i.name) { $('brand').textContent = '· ' + i.name; document.title = 'Admin - ' + i.name; }
+}).catch(() => {});
 
 async function tryLogin() {
   const r = await (await fetch('/api/check-pin', { headers: hdr() })).json();

@@ -25,7 +25,7 @@
 </head>
 <body>
 <div id="start">
-  <h1>Musica del bar</h1>
+  <h1 id="brandTitle">Musica del bar</h1>
   <p>Inicia sesion en YouTube Premium en este navegador antes de empezar (sin anuncios). Luego toca el boton, pon el navegador en pantalla completa (F11) y listo.</p>
   <div id="keybox">
     <p>Este equipo no es la laptop del bar. Escribe la clave del reproductor (se pide solo una vez):</p>
@@ -69,6 +69,7 @@ function onYouTubeIframeAPIReady() {
 let playerKey = '';
 try { playerKey = localStorage.getItem('pk') || ''; } catch (e) {}
 fetch('/api/info').then(r => r.json()).then(i => {
+  if (i.name) { document.getElementById('brandTitle').textContent = 'Musica ' + i.name; document.title = 'Reproductor ' + i.name; }
   if (!i.local) {
     document.getElementById('keybox').style.display = 'block';
     document.getElementById('pk').value = playerKey;

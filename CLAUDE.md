@@ -54,7 +54,7 @@ No hay tests ni linter configurados.
 Orden de prioridad: **variables de entorno / `.env`** > `config.json` > valores por defecto.
 - **Local:** copiar `.env.example` a `.env` (se carga con `process.loadEnvFile`, Node ≥ 20.12). `config.json` sigue funcionando como respaldo.
 - **Railway:** cargar las mismas claves en la pestaña *Variables*. El `.env` no se sube a git.
-- Variables: `ADMIN_PIN`, `PLAYER_KEY`, `PUBLIC_URL`, `PORT` (solo la pone Railway), `MAX_SECONDS`, `MAX_QUEUE`, `MAX_REQUESTS_PER_BURST`, `MAX_REQUESTS_PER_IP`, `COOLDOWN_MINUTES`, `MAX_PENDING_PER_CLIENT`, `FALLBACK` (IDs separados por coma), `LAN_IP`, `TRUST_PROXY`.
+- Variables: `ADMIN_PIN`, `PLAYER_KEY`, `PUBLIC_URL`, `PORT` (solo la pone Railway), `MAX_SECONDS`, `MAX_QUEUE`, `MAX_REQUESTS_PER_BURST`, `MAX_REQUESTS_PER_IP`, `COOLDOWN_MINUTES`, `MAX_PENDING_PER_CLIENT`, `FALLBACK` (IDs separados por coma), `LAN_IP`, `TRUST_PROXY`, `BRAND_NAME` (nombre del local, ej. `Flow Pevas`).
 
 El servidor **se niega a iniciar** si `adminPin` falta, tiene < 6 caracteres o es débil (`1234`, `0000`, etc.). La tabla siguiente usa los nombres de `config.json` (cada uno tiene su variable en MAYÚSCULAS).
 
@@ -88,6 +88,9 @@ El servidor **se niega a iniciar** si `adminPin` falta, tiene < 6 caracteres o e
 - **Modo nube (`TRUST_PROXY`):** se activa solo si Railway define `RAILWAY_ENVIRONMENT` (o con `TRUST_PROXY=1`). Entonces `isLocal()` siempre es `false` (admin y reproductor siempre piden PIN / `PLAYER_KEY`) y `realIp()` toma la **última** IP de `X-Forwarded-For` (la que agrega el proxy; lo anterior puede falsificarlo el cliente). Sin esto todos los clientes compartirían IP y el tope por IP bloquearía al bar entero.
 - `PUBLIC_URL` se toma de la variable o, si no, de `RAILWAY_PUBLIC_DOMAIN`. En la nube no se usan `scripts/tunnel.js`, `cloudflared` ni `iniciar.bat`.
 - Riesgo conocido: YouTube puede limitar `yt-search` desde IPs de centros de datos; probar la búsqueda tras desplegar.
+
+## Varios locales (Flow Pevas, Flow San Juan)
+Un **servicio de Railway por local**, todos del mismo repo y rama `main`. Cada servicio tiene sus propias variables: `BRAND_NAME`, `ADMIN_PIN` y `PLAYER_KEY` distintos, y su propio dominio (`PUBLIC_URL` / dominio personalizado). La cola es independiente por servicio (estado en memoria). Un `git push` a `main` **redespliega todos los servicios**: hacerlo con los locales cerrados.
 
 ## Seguridad — reglas que NO romper
 - **Origen de la petición**: `isLocal(req)` exige IP loopback + `Host` de localhost + **sin** cabeceras de proxy (`cf-connecting-ip`, `x-forwarded-for`…). El túnel conecta desde 127.0.0.1, por eso las cabeceras de reenvío significan "viene de internet". No relajar esto.

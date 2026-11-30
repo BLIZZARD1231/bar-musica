@@ -1,6 +1,7 @@
 // QR para los clientes e informacion de la direccion publica
 const express = require('express');
 const QRCode = require('qrcode');
+const cfg = require('../config');
 const { needHdr } = require('../lib/auth');
 const { baseUrl, getPublicUrl, setPublicUrl, isLocal } = require('../lib/network');
 
@@ -16,7 +17,7 @@ router.get('/qr.svg', async (req, res) => {
 });
 
 router.get('/info', (req, res) => {
-  res.json({ url: `${baseUrl()}/pedir.html`, internet: !!getPublicUrl(), local: isLocal(req) });
+  res.json({ url: `${baseUrl()}/pedir.html`, internet: !!getPublicUrl(), local: isLocal(req), name: cfg.brandName });
 });
 
 // Solo desde la propia laptop: scripts/tunnel.js registra aqui la direccion publica del tunel
