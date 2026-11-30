@@ -7,3 +7,6 @@ config.json
 
 # Secretos del tunel de Cloudflare
 *.token
+
+# Herramientas locales de Claude (skill de diseno, vista previa): no se suben
+.claude/
