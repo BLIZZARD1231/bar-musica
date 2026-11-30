@@ -1,6 +1,7 @@
 // API protegida: el reproductor avisa que termino una cancion; el admin salta, quita o vacia (con PIN)
 const express = require('express');
 const queue = require('../services/queue');
+const youtube = require('../services/youtube');
 const { pinOk, playerOk, needHdr } = require('../lib/auth');
 const { isLocal } = require('../lib/network');
 
@@ -31,6 +32,39 @@ router.post('/clear', needHdr, (req, res) => {
   if (!pinOk(req)) return res.status(403).json({ error: 'No autorizado' });
   queue.clear();
   res.json({ ok: true });
+});
+
+// ---- El admin busca y agrega musica SIN limites ----
+// No cuenta contra los limites por celular ni por IP, ignora el tope de la cola y de duracion.
+// Siempre exige el PIN (en la nube nadie es "local") y la cabecera anti-CSRF al agregar.
+router.get('/admin/search', async (req, res) => {
+  if (!pinOk(req)) return res.status(403).json({ error: 'No autorizado' });
+  const q = String(req.query.q || '').trim().slice(0, 100);
+  if (!q) return res.json([]);
+  if (!youtube.available()) return res.status(500).json({ error: 'Busqueda no disponible' });
+  try {
+    res.json(await youtube.searchVideos(q, { unlimited: true }));
+  } catch (e) {
+    console.error('Error buscando (admin):', e.message);
+    res.status(502).json({ error: 'No se pudo buscar. Intenta de nuevo.' });
+  }
+});
+
+router.post('/admin/queue', needHdr, async (req, res) => {
+  if (!pinOk(req)) return res.status(403).json({ error: 'No autorizado' });
+  const { id } = req.body || {};
+  if (typeof id !== 'string' || !/^[\w-]{11}$/.test(id)) return res.status(400).json({ error: 'Video invalido' });
+  let m;
+  try { m = await youtube.verifyVideo(id); }
+  catch (e) { return res.status(502).json({ error: 'No pude verificar ese video. Intenta de nuevo.' }); }
+  queue.add({
+    id,
+    title: m.title.slice(0, 120),
+    thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+    by: 'admin'
+  });
+  queue.startIfIdle();
+  res.json({ ok: true, position: queue.length() });
 });
 
 router.get('/check-pin', (req, res) => {

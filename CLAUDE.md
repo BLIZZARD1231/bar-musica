@@ -15,7 +15,7 @@ La app está en la **raíz del repo** (`D:ar-musica`):
 │   ├── app.js             # Express: cabeceras, estáticos, /tv, monta routers y errores
 │   ├── routes/
 │   │   ├── public.js      # /api/search, /state, /queue, /limit  (clientes)
-│   │   ├── admin.js       # /api/advance, /remove, /clear, /check-pin (PIN / playerKey)
+│   │   ├── admin.js       # /api/advance, /remove, /clear, /check-pin, /admin/search, /admin/queue (PIN / playerKey)
 │   │   └── qr.js          # /api/qr.svg, /info, /public-url
 │   ├── services/
 │   │   ├── queue.js       # cola, cancion actual, seq, lista base
@@ -79,7 +79,7 @@ El servidor **se niega a iniciar** si `adminPin` falta, tiene < 6 caracteres o e
 2. Cliente pide → `POST /api/queue {id}`. El servidor **no confía en el título/duración del celular**: re-verifica el video con YouTube (`verifyVideo`, caché 6 h), valida límites, y vuelve a revisar tras la espera async (condición de carrera).
 3. Si no suena nada (o solo la lista base, `qid === 0`) la canción pasa a sonar de inmediato (`advance()`).
 4. `player.html` consulta `GET /api/state` (`current`, `seq`, `queue`) y al terminar una canción llama `POST /api/advance` con el `seq`; solo avanza si coincide (evita saltos dobles).
-5. Admin: `POST /api/advance` sin `seq` (saltar), `/api/remove`, `/api/clear`, `GET /api/check-pin`.
+5. Admin: `POST /api/advance` sin `seq` (saltar), `/api/remove`, `/api/clear`, `GET /api/check-pin`. **El admin también agrega música sin límites**: `GET /api/admin/search?q=` (cualquier duración, 12 resultados) y `POST /api/admin/queue {id}`; exigen PIN (+ cabecera `X-Requested-With` al agregar), ignoran los límites por celular/IP, el tope de la cola y la duración máxima, y no cuentan contra los límites de los clientes (`by: 'admin'`).
 6. `GET /api/qr.svg` genera el QR hacia `baseUrl()/pedir.html` (URL pública del túnel si existe, si no la IP LAN).
 7. `scripts/tunnel.js` lanza `cloudflared` y registra la URL en `POST /api/public-url` (solo desde localhost).
 

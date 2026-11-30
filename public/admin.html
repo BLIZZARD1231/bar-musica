@@ -14,6 +14,9 @@
   .item { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #2a2a2a; font-size: 14px; }
   .item .t { flex: 1; }
   .now { background: #26263a; border-radius: 10px; padding: 12px; margin: 12px 0; }
+  .item img { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; background: #222; flex: none; }
+  .item .t small { display: block; margin-top: 2px; color: #aaa; font-size: 12px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
   #panel { display: none; }
 </style>
 </head>
@@ -28,6 +31,13 @@
   <div class="now" id="now"></div>
   <button id="skip">⏭ Saltar cancion</button>
   <button id="clear" class="gray">Vaciar cola</button>
+  <h3>Agregar música <small style="color:#aaa;font-weight:400">(sin límites)</small></h3>
+  <form id="af" autocomplete="off" style="display:flex;gap:8px">
+    <input id="aq" type="search" placeholder="Canción o artista" style="flex:1;min-width:0">
+    <button type="submit">Buscar</button>
+  </form>
+  <p id="amsg" role="status" style="min-height:20px;margin:6px 0;font-size:14px;color:#9ad"></p>
+  <div id="aresults"></div>
   <h3>En cola</h3>
   <div id="queue"></div>
 </div>
@@ -70,6 +80,38 @@ async function refresh() {
     };
   });
 }
+// ---- Agregar musica (el admin no tiene limites) ----
+function amsg(text, bad) { $('amsg').textContent = text; $('amsg').style.color = bad ? '#f88' : '#9d9'; }
+$('af').onsubmit = async (e) => {
+  e.preventDefault();
+  const q = $('aq').value.trim();
+  if (!q) { amsg('Escribe una canción o un artista', true); return; }
+  amsg('Buscando…'); $('aresults').innerHTML = '';
+  try {
+    const r = await fetch('/api/admin/search?q=' + encodeURIComponent(q), { headers: hdr() });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Error');
+    if (!data.length) { amsg('Sin resultados. Prueba con otro nombre.', true); return; }
+    amsg(data.length + ' resultados');
+    $('aresults').innerHTML = data.map((v, i) =>
+      `<div class="item"><img src="${esc(v.thumb)}" alt="" loading="lazy"><div class="t">${esc(v.title)}<small>${esc(v.author || '')} · ${esc(v.duration || 'en vivo')}</small></div><button data-i="${i}">Agregar</button></div>`
+    ).join('');
+    $('aresults').querySelectorAll('button').forEach(b => {
+      b.onclick = async () => {
+        b.disabled = true;
+        try {
+          const res = await fetch('/api/admin/queue', { method: 'POST', headers: hdr(), body: JSON.stringify({ id: data[b.dataset.i].id }) });
+          const out = await res.json();
+          if (!res.ok) throw new Error(out.error || 'No se pudo agregar');
+          amsg('Agregada: ' + data[b.dataset.i].title);
+          b.textContent = '✓ Agregada';
+          refresh();
+        } catch (err) { amsg(err.message, true); b.disabled = false; }
+      };
+    });
+  } catch (err) { amsg(err.message, true); }
+};
+
 $('skip').onclick = async () => {
   await fetch('/api/advance', { method: 'POST', headers: hdr(), body: '{}' });
   refresh();

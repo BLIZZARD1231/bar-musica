@@ -22,12 +22,13 @@ async function verifyVideo(id) {
   return m;
 }
 
-// Devuelve hasta 8 videos que cumplan la duracion maxima
-async function searchVideos(q) {
+// Clientes: hasta 8 videos que cumplan la duracion maxima.
+// Admin ({ unlimited: true }): hasta 12 videos de cualquier duracion.
+async function searchVideos(q, opts = {}) {
   const r = await yts(q);
-  const out = r.videos
-    .filter(v => v.seconds > 0 && v.seconds <= cfg.maxSeconds)
-    .slice(0, 8);
+  const out = opts.unlimited
+    ? r.videos.filter(v => v.videoId).slice(0, 12)
+    : r.videos.filter(v => v.seconds > 0 && v.seconds <= cfg.maxSeconds).slice(0, 8);
   out.forEach(rememberVideo);
   return out.map(v => ({
     id: v.videoId,
