@@ -4,7 +4,7 @@
   "description": "Cola de musica para el bar: los clientes piden canciones escaneando un QR",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node --max-http-header-size=65536 server.js",
     "tunel": "node scripts/tunnel.js"
   },
   "dependencies": {

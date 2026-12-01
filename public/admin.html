@@ -130,6 +130,7 @@
   }
   h2::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg, rgba(46, 197, 255, .6), transparent); }
   h2 small { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: none; text-shadow: none; color: var(--muted); }
+  .alert { display: none; margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--red); background: rgba(255, 61, 74, .12); color: #ffd5da; font-size: 14px; font-weight: 700; }
   #amsg { min-height: 22px; margin: 8px 4px 4px; font-size: 14px; color: var(--muted); }
   #amsg.bad { color: var(--err); }
   .item {
@@ -185,6 +186,7 @@
         <div class="eq" id="eq" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i></div>
       </div>
     </section>
+    <div class="alert" id="skipmsg" role="alert"></div>
     <div class="actions">
       <button class="btn" id="skip" type="button">⏭ Saltar canción</button>
       <button class="btn gray" id="clear" type="button">Vaciar cola</button>
@@ -219,6 +221,12 @@ function toast(text, ok) {
   m.textContent = text; m.className = ok ? 'ok' : 'err'; m.style.display = 'block';
   m.setAttribute('role', ok ? 'status' : 'alert');
   clearTimeout(msgTimer); msgTimer = setTimeout(() => m.style.display = 'none', 3500);
+}
+
+// Lee la respuesta como JSON; si el servidor devolvio una pagina de error (HTML), da un mensaje claro
+async function readJson(r) {
+  try { return await r.json(); }
+  catch (e) { throw new Error('El servidor no respondió bien (código ' + r.status + '). Espera unos segundos e intenta de nuevo.'); }
 }
 
 // Luces del arco (decoracion)
@@ -262,6 +270,9 @@ async function refresh() {
     const s = await (await fetch('/api/state')).json();
     const playing = !!s.current;
     $('now').textContent = playing ? s.current.title : 'No suena nada. Agrega una canción o espera un pedido.';
+    const sk = s.skipped, box = $('skipmsg');
+    if (sk && sk.ago < 30) { box.textContent = '⚠ No se pudo reproducir «' + sk.title + '»: YouTube lo bloquea fuera de su página. Se saltó sola; elige otra versión.'; box.style.display = 'block'; }
+    else box.style.display = 'none';
     $('vinyl').classList.toggle('on', playing);
     $('eq').classList.toggle('on', playing);
     $('qcount').textContent = s.queue.length ? `${s.queue.length} ${s.queue.length === 1 ? 'canción' : 'canciones'}` : '';
@@ -293,19 +304,19 @@ $('af').onsubmit = async (e) => {
   $('aresults').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
   try {
     const r = await fetch('/api/admin/search?q=' + encodeURIComponent(q), { headers: hdr() });
-    const data = await r.json();
+    const data = await readJson(r);
     if (!r.ok) throw new Error(data.error || 'Error');
     if (!data.length) { $('aresults').innerHTML = ''; amsg('Sin resultados. Prueba con otro nombre.', true); return; }
     amsg(data.length + ' resultados');
     $('aresults').innerHTML = data.map((v, i) =>
-      `<div class="item"><img class="th" src="${esc(v.thumb)}" width="96" height="54" loading="lazy" alt=""><div class="t">${esc(v.title)}<small>${esc(v.author || '')} · ${esc(v.duration || 'en vivo')}</small></div><button class="btn" type="button" data-i="${i}" aria-label="Agregar ${esc(v.title)}">Agregar</button></div>`
+      `<div class="item"><img class="th" src="${esc(v.thumb)}" width="96" height="54" loading="lazy" alt=""><div class="t">${esc(v.title)}<small>${esc(v.author || '')} · ${esc(v.duration || 'en vivo')}${v.blocked ? ' · YouTube lo bloquea en la tele' : ''}</small></div><button class="btn${v.blocked ? ' gray' : ''}" type="button" data-i="${i}"${v.blocked ? ' disabled' : ''} aria-label="${v.blocked ? 'No disponible' : 'Agregar'} ${esc(v.title)}">${v.blocked ? 'No disponible' : 'Agregar'}</button></div>`
     ).join('');
     $('aresults').querySelectorAll('button').forEach(b => {
       b.onclick = async () => {
         b.disabled = true;
         try {
           const res = await fetch('/api/admin/queue', { method: 'POST', headers: hdr(), body: JSON.stringify({ id: data[b.dataset.i].id }) });
-          const out = await res.json();
+          const out = await readJson(res);
           if (!res.ok) throw new Error(out.error || 'No se pudo agregar');
           toast('Agregada a la cola', true);
           b.textContent = '✓ Agregada';

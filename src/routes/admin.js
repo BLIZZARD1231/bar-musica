@@ -21,6 +21,22 @@ router.post('/advance', needHdr, (req, res) => {
   res.json({ current: queue.pub(queue.getCurrent()), seq: queue.getSeq() });
 });
 
+// La tele avisa que YouTube no deja reproducir el video actual (error 100/101/150/153): se marca como
+// bloqueado, se saca de la cola y se pasa a la siguiente. Solo el reproductor (o el admin) puede avisar.
+router.post('/unplayable', needHdr, (req, res) => {
+  const { id, seq: clientSeq } = req.body || {};
+  if (!(isLocal(req) || playerOk(req) || pinOk(req))) return res.status(403).json({ error: 'No autorizado' });
+  if (typeof id !== 'string' || !/^[\w-]{11}$/.test(id)) return res.status(400).json({ error: 'Video invalido' });
+  const cur = queue.getCurrent();
+  // solo vale si es la cancion que suena ahora (evita avisos viejos o saltos dobles)
+  if (clientSeq !== queue.getSeq() || !cur || cur.id !== id) {
+    return res.json({ current: queue.pub(cur), seq: queue.getSeq(), ignored: true });
+  }
+  queue.reportUnplayable(id, cur.title);
+  queue.advance();
+  res.json({ current: queue.pub(queue.getCurrent()), seq: queue.getSeq() });
+});
+
 router.post('/remove', needHdr, (req, res) => {
   if (!pinOk(req)) return res.status(403).json({ error: 'No autorizado' });
   const { qid } = req.body || {};
@@ -43,7 +59,8 @@ router.get('/admin/search', async (req, res) => {
   if (!q) return res.json([]);
   if (!youtube.available()) return res.status(500).json({ error: 'Busqueda no disponible' });
   try {
-    res.json(await youtube.searchVideos(q, { unlimited: true }));
+    const list = await youtube.searchVideos(q, { unlimited: true });
+    res.json(list.map(v => Object.assign(v, { blocked: queue.isBlocked(v.id) })));
   } catch (e) {
     console.error('Error buscando (admin):', e.message);
     res.status(502).json({ error: 'No se pudo buscar. Intenta de nuevo.' });
@@ -54,6 +71,7 @@ router.post('/admin/queue', needHdr, async (req, res) => {
   if (!pinOk(req)) return res.status(403).json({ error: 'No autorizado' });
   const { id } = req.body || {};
   if (typeof id !== 'string' || !/^[\w-]{11}$/.test(id)) return res.status(400).json({ error: 'Video invalido' });
+  if (queue.isBlocked(id)) return res.status(409).json({ error: 'YouTube no deja reproducir ese video en la tele. Elige otra versión.' });
   let m;
   try { m = await youtube.verifyVideo(id); }
   catch (e) { return res.status(502).json({ error: 'No pude verificar ese video. Intenta de nuevo.' }); }

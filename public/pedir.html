@@ -212,6 +212,11 @@ function toast(text, ok) {
   m.textContent = text; m.className = ok ? 'ok' : 'err'; m.style.display = 'block';
   clearTimeout(msgTimer); msgTimer = setTimeout(() => m.style.display = 'none', 3500);
 }
+// Lee la respuesta como JSON; si el servidor devolvio una pagina de error (HTML), da un mensaje claro
+async function readJson(r) {
+  try { return await r.json(); }
+  catch (e) { throw new Error('El servidor no respondió bien. Espera unos segundos e intenta de nuevo.'); }
+}
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 // Nombre del local (BRAND_NAME en el servidor): "Flow Pevas" -> Radio <b>Flow</b> Pevas
@@ -272,7 +277,7 @@ $('f').onsubmit = async (e) => {
   $('results').innerHTML = '<p class="state">Buscando en la rockola…</p>';
   try {
     const r = await fetch('/api/search?q=' + encodeURIComponent(q));
-    const data = await r.json();
+    const data = await readJson(r);
     if (!r.ok) throw new Error(data.error || 'Error');
     if (!data.length) { $('results').innerHTML = '<p class="state">Sin resultados. Prueba con otro nombre.</p>'; return; }
     $('results').innerHTML = data.map((v, i) => `
@@ -298,7 +303,7 @@ async function pedir(v, btn) {
       headers: { 'Content-Type': 'application/json', 'x-cid': cid },
       body: JSON.stringify({ id: v.id, title: v.title, thumb: v.thumb })
     });
-    const data = await r.json();
+    const data = await readJson(r);
     if (!r.ok) throw new Error(data.error || 'No se pudo agregar');
     renderLimit(data.limit);
     toast('¡Agregada a la cola!', true);

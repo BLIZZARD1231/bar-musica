@@ -14,7 +14,8 @@ router.get('/search', async (req, res) => {
   if (!youtube.available()) return res.status(500).json({ error: 'Busqueda no disponible' });
   if (!searchAllowed(realIp(req))) return res.status(429).json({ error: 'Muchas busquedas seguidas. Espera un momento.' });
   try {
-    res.json(await youtube.searchVideos(q));
+    // los videos que la tele ya demostro que no puede reproducir no se ofrecen a los clientes
+    res.json((await youtube.searchVideos(q)).filter(v => !queue.isBlocked(v.id)));
   } catch (e) {
     console.error('Error buscando:', e.message);
     res.status(502).json({ error: 'No se pudo buscar. Intenta de nuevo.' });
@@ -34,6 +35,9 @@ function checkAllowed(by, ipKey, id) {
   const limIp = limitInfo(ipKey, maxPerIp());
   if (limIp.waitSec > 0) {
     return { status: 429, body: { error: `Se hicieron demasiados pedidos desde tu conexion. Intenta en ${Math.ceil(limIp.waitSec / 60)} min.` } };
+  }
+  if (queue.isBlocked(id)) {
+    return { status: 409, body: { error: 'Ese video no se puede reproducir en la tele. Elige otra version.' } };
   }
   if (queue.has(id)) {
     return { status: 409, body: { error: 'Esa cancion ya esta en la cola' } };

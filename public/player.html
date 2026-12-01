@@ -49,6 +49,7 @@
 let yt = null, ytReady = false, started = false;
 let mySeq = -1;
 let playingSeq = -1;
+let playingId = '', playingTitle = '';
 
 function onYouTubeIframeAPIReady() {
   yt = new YT.Player('player', {
@@ -60,7 +61,8 @@ function onYouTubeIframeAPIReady() {
         if (e.data === YT.PlayerState.PLAYING) { try { yt.unloadModule('captions'); } catch (err) {} } // sin subtitulos
         if (e.data === YT.PlayerState.ENDED) finished();
       },
-      onError: () => { finished(); } // video no embebible o no disponible: pasa al siguiente
+      // 100/101/150/153: el dueno bloqueo el video fuera de YouTube; 2: ID invalido. Otros errores: solo pasa al siguiente
+      onError: (e) => { if ([2, 100, 101, 150, 153].includes(e.data)) unplayable(e.data); else finished(); }
     }
   });
 }
@@ -104,6 +106,26 @@ async function finished() {
   poll();
 }
 
+// YouTube no deja reproducir este video aqui: se avisa al servidor (lo marca, lo saca de la cola y pasa a la siguiente)
+async function unplayable(code) {
+  const w = document.getElementById('warn');
+  w.textContent = 'No se puede reproducir «' + playingTitle + '» (YouTube lo bloquea). Pasando a la siguiente…';
+  w.style.display = 'block';
+  let hideAt = 5000;
+  try {
+    const h = { 'Content-Type': 'application/json', 'X-Requested-With': 'bar-musica' };
+    if (playerKey) h['X-Player-Key'] = playerKey;
+    const r = await fetch('/api/unplayable', { method: 'POST', headers: h, body: JSON.stringify({ id: playingId, seq: playingSeq, code }) });
+    if (r.status === 403) {
+      w.textContent = 'Clave del reproductor incorrecta: no puedo pasar a la siguiente cancion. Recarga la pagina y escribe la clave.';
+      try { localStorage.removeItem('pk'); } catch (e) {}
+      hideAt = 0;
+    }
+  } catch (e) {}
+  if (hideAt) setTimeout(() => { w.style.display = 'none'; }, hideAt);
+  poll();
+}
+
 async function poll() {
   if (!started || !ytReady) return;
   try {
@@ -112,6 +134,7 @@ async function poll() {
       mySeq = s.seq;
       playingSeq = s.seq;
       if (s.current) {
+        playingId = s.current.id; playingTitle = s.current.title;
         yt.loadVideoById(s.current.id);
       } else {
         yt.stopVideo();
